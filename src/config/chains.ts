@@ -8,11 +8,15 @@ export interface ChainConfig {
 }
 
 export const chains: ChainConfig[] = [
-  {
-    name: "ethereum",
-    chainId: 1,
-    provider: new JsonRpcProvider(env.ETH_RPC_URL),
-  },
+  ...(env.ETH_RPC_URL
+    ? [
+        {
+          name: "ethereum",
+          chainId: 1,
+          provider: new JsonRpcProvider(env.ETH_RPC_URL),
+        },
+      ]
+    : []),
   ...(env.ARB_RPC_URL
     ? [
         {

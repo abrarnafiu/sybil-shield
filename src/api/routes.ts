@@ -1,16 +1,14 @@
 import { type FastifyInstance } from "fastify";
 import { isAddress } from "ethers";
 import { fetchWalletProfile, computeScore } from "../scoring/index.js";
-import { getCachedRedis, setCachedRedis } from "../db/cache.js";
-import { getCachedScore, upsertScore, logRequest } from "../db/wallet-store.js";
+import { getScore, saveScore, getStats } from "../db/store.js";
 
 export async function registerRoutes(app: FastifyInstance) {
-  // Health check
   app.get("/health", async () => ({ status: "ok" }));
 
   // Score a single wallet
   app.get<{ Params: { address: string } }>(
-    "/score/:address",
+    "/api/score/:address",
     async (request, reply) => {
       const { address } = request.params;
 
@@ -20,28 +18,14 @@ export async function registerRoutes(app: FastifyInstance) {
 
       const normalized = address.toLowerCase();
 
-      // Check Redis cache first
-      const cached = await getCachedRedis(normalized);
-      if (cached) {
-        await logRequest(null, normalized, cached.score);
-        return cached;
-      }
-
-      // Check Postgres cache
-      const dbCached = await getCachedScore(normalized);
-      if (dbCached) {
-        await setCachedRedis(dbCached);
-        await logRequest(null, normalized, dbCached.score);
-        return dbCached;
-      }
+      // Check cache
+      const cached = await getScore(normalized);
+      if (cached) return cached;
 
       // Compute fresh score
       const profile = await fetchWalletProfile(normalized);
       const score = computeScore(profile);
-
-      // Store in both caches
-      await Promise.all([upsertScore(score), setCachedRedis(score)]);
-      await logRequest(null, normalized, score.score);
+      await saveScore(score);
 
       return score;
     }
@@ -49,7 +33,7 @@ export async function registerRoutes(app: FastifyInstance) {
 
   // Score multiple wallets
   app.post<{ Body: { addresses: string[] } }>(
-    "/score/batch",
+    "/api/score/batch",
     async (request, reply) => {
       const { addresses } = request.body;
 
@@ -70,22 +54,15 @@ export async function registerRoutes(app: FastifyInstance) {
           .send({ error: `Invalid addresses: ${invalid.join(", ")}` });
       }
 
-      // Process in parallel with concurrency limit
       const results = await Promise.all(
         addresses.map(async (addr) => {
           const normalized = addr.toLowerCase();
-          const cached = await getCachedRedis(normalized);
+          const cached = await getScore(normalized);
           if (cached) return cached;
-
-          const dbCached = await getCachedScore(normalized);
-          if (dbCached) {
-            await setCachedRedis(dbCached);
-            return dbCached;
-          }
 
           const profile = await fetchWalletProfile(normalized);
           const score = computeScore(profile);
-          await Promise.all([upsertScore(score), setCachedRedis(score)]);
+          await saveScore(score);
           return score;
         })
       );
@@ -94,11 +71,8 @@ export async function registerRoutes(app: FastifyInstance) {
     }
   );
 
-  // Get aggregate stats
-  app.get("/stats", async () => {
-    // Simple stats endpoint for dashboard
-    return {
-      message: "Stats endpoint — requires indexer data to be meaningful",
-    };
+  // Aggregate stats
+  app.get("/api/stats", async () => {
+    return getStats();
   });
 }

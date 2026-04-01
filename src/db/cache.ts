@@ -2,7 +2,7 @@ import { Redis } from "ioredis";
 import { env } from "../config/env.js";
 import type { WalletScore } from "../scoring/types.js";
 
-export const redis = new Redis(env.REDIS_URL);
+export const redis = new Redis(env.REDIS_URL!);
 
 const CACHE_TTL = 3600; // 1 hour
 

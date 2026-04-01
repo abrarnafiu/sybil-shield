@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sybil Shield — Web3 Antibot</title>
+  <style>
+    :root {
+      --bg-primary: #0a0e17;
+      --bg-secondary: #111827;
+      --bg-card: #1a1f2e;
+      --bg-card-hover: #222840;
+      --border: #2a3040;
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #06b6d4;
+      --accent-cyan-glow: rgba(6, 182, 212, 0.3);
+      --accent-purple: #8b5cf6;
+      --accent-purple-glow: rgba(139, 92, 246, 0.3);
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.1);
+      --yellow: #f59e0b;
+      --yellow-bg: rgba(245, 158, 11, 0.1);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.1);
+      --gradient-1: linear-gradient(135deg, #06b6d4, #8b5cf6);
+      --gradient-2: linear-gradient(135deg, #8b5cf6, #ec4899);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-image:
+        linear-gradient(rgba(6, 182, 212, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(6, 182, 212, 0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Floating orbs */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.15;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb-1 { width: 400px; height: 400px; background: var(--accent-cyan); top: -100px; right: -100px; animation: float 20s ease-in-out infinite; }
+    .orb-2 { width: 300px; height: 300px; background: var(--accent-purple); bottom: -50px; left: -50px; animation: float 25s ease-in-out infinite reverse; }
+    .orb-3 { width: 200px; height: 200px; background: #ec4899; top: 50%; left: 50%; animation: float 15s ease-in-out infinite; }
+
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(30px, -30px); }
+      50% { transform: translate(-20px, 20px); }
+      75% { transform: translate(20px, 30px); }
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    header {
+      padding: 24px 0;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(10, 14, 23, 0.8);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: var(--gradient-1);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 0 20px var(--accent-cyan-glow);
+    }
+
+    .logo-text {
+      font-size: 20px;
+      font-weight: 700;
+      background: var(--gradient-1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.5px;
+    }
+
+    .header-badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      border: 1px solid var(--accent-cyan);
+      color: var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.1);
+    }
+
+    /* Hero */
+    .hero {
+      text-align: center;
+      padding: 64px 0 48px;
+    }
+
+    .hero h1 {
+      font-size: 48px;
+      font-weight: 800;
+      line-height: 1.1;
+      margin-bottom: 16px;
+      letter-spacing: -1px;
+    }
+
+    .hero h1 span {
+      background: var(--gradient-1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero p {
+      color: var(--text-secondary);
+      font-size: 16px;
+      max-width: 600px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* Search */
+    .search-section {
+      max-width: 720px;
+      margin: 0 auto 48px;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 12px;
+      padding: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 30px var(--accent-cyan-glow);
+    }
+
+    .search-box input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      padding: 12px 16px;
+    }
+
+    .search-box input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .btn {
+      padding: 12px 28px;
+      border: none;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--gradient-1);
+      color: white;
+      box-shadow: 0 4px 15px var(--accent-cyan-glow);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 25px var(--accent-cyan-glow);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--accent-purple);
+    }
+
+    /* Quick actions */
+    .quick-actions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .quick-btn {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    .quick-btn:hover {
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.05);
+    }
+
+    /* Stats bar */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 48px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      transition: all 0.3s;
+    }
+
+    .stat-card:hover {
+      border-color: var(--accent-cyan);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 800;
+      background: var(--gradient-1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .stat-label {
+      color: var(--text-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    /* Result card */
+    .result-section {
+      display: none;
+      margin-bottom: 48px;
+    }
+
+    .result-section.active { display: block; }
+
+    .result-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 28px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .result-address {
+      font-size: 14px;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .result-label {
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .label-human { background: var(--green-bg); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
+    .label-suspicious { background: var(--yellow-bg); color: var(--yellow); border: 1px solid rgba(245, 158, 11, 0.3); }
+    .label-likely_bot { background: var(--red-bg); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); }
+
+    .result-body {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 0;
+    }
+
+    /* Score gauge */
+    .score-gauge-container {
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-right: 1px solid var(--border);
+    }
+
+    .score-gauge {
+      position: relative;
+      width: 180px;
+      height: 180px;
+    }
+
+    .score-gauge svg {
+      width: 180px;
+      height: 180px;
+      transform: rotate(-90deg);
+    }
+
+    .score-gauge circle {
+      fill: none;
+      stroke-width: 8;
+      stroke-linecap: round;
+    }
+
+    .gauge-bg { stroke: var(--border); }
+
+    .gauge-fill {
+      stroke-dasharray: 502;
+      stroke-dashoffset: 502;
+      transition: stroke-dashoffset 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .score-number {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .score-number .value {
+      font-size: 48px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .score-number .out-of {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .confidence-bar {
+      margin-top: 16px;
+      text-align: center;
+    }
+
+    .confidence-bar .label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .confidence-track {
+      width: 120px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin: 6px auto 0;
+      overflow: hidden;
+    }
+
+    .confidence-fill {
+      height: 100%;
+      background: var(--gradient-1);
+      border-radius: 2px;
+      transition: width 1s ease;
+    }
+
+    /* Breakdown */
+    .breakdown {
+      padding: 28px;
+    }
+
+    .breakdown h3 {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 20px;
+    }
+
+    .signal-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .signal-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .signal-info { flex: 1; }
+
+    .signal-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .signal-bar-track {
+      width: 100%;
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .signal-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .signal-score {
+      font-size: 14px;
+      font-weight: 700;
+      min-width: 44px;
+      text-align: right;
+    }
+
+    /* Batch section */
+    .batch-section {
+      margin-bottom: 48px;
+    }
+
+    .section-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-title span {
+      font-size: 20px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      padding: 16px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.3s;
+    }
+
+    textarea:focus {
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 20px var(--accent-purple-glow);
+    }
+
+    textarea::placeholder {
+      color: var(--text-muted);
+    }
+
+    .batch-controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    /* Batch results table */
+    .batch-results {
+      display: none;
+      margin-top: 24px;
+    }
+
+    .batch-results.active { display: block; }
+
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-card);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .results-table th {
+      background: rgba(6, 182, 212, 0.05);
+      padding: 12px 16px;
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .results-table td {
+      padding: 12px 16px;
+      font-size: 13px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .results-table tr:last-child td { border-bottom: none; }
+
+    .results-table tr:hover td {
+      background: rgba(6, 182, 212, 0.03);
+    }
+
+    .td-address {
+      font-size: 12px;
+      color: var(--text-secondary);
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mini-bar {
+      width: 80px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-left: 8px;
+    }
+
+    .mini-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+    }
+
+    /* Code snippet section */
+    .integration-section {
+      margin-bottom: 64px;
+    }
+
+    .code-block {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      font-size: 13px;
+      line-height: 1.7;
+      overflow-x: auto;
+      position: relative;
+    }
+
+    .code-block .comment { color: #6a737d; }
+    .code-block .keyword { color: #ff7b72; }
+    .code-block .string { color: #a5d6ff; }
+    .code-block .func { color: #d2a8ff; }
+    .code-block .type { color: #79c0ff; }
+
+    .copy-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      padding: 6px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-size: 11px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    .copy-btn:hover { color: var(--accent-cyan); border-color: var(--accent-cyan); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 16px;
+      background: var(--bg-card);
+      border-radius: 10px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      width: fit-content;
+    }
+
+    .tab {
+      padding: 8px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text-muted);
+      background: transparent;
+      border: none;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    .tab.active {
+      background: var(--gradient-1);
+      color: white;
+    }
+
+    .tab:hover:not(.active) { color: var(--text-primary); }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* Loading spinner */
+    .spinner {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 12px 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--text-primary);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s;
+      z-index: 1000;
+    }
+
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.error { border-color: var(--red); }
+
+    /* Footer */
+    footer {
+      padding: 32px 0;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    footer a { color: var(--accent-cyan); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .hero h1 { font-size: 32px; }
+      .stats-bar { grid-template-columns: repeat(2, 1fr); }
+      .result-body { grid-template-columns: 1fr; }
+      .score-gauge-container { border-right: none; border-bottom: 1px solid var(--border); }
+      .search-box { flex-direction: column; }
+      .search-box .btn { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <header>
+    <div class="container header-inner">
+      <div class="logo">
+        <div class="logo-icon">S</div>
+        <div class="logo-text">SYBIL SHIELD</div>
+      </div>
+      <div class="header-badge">v0.1.0 beta</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Detect <span>Bot Wallets</span><br>Before They Drain You</h1>
+      <p>Real-time wallet humanity scoring for airdrops, NFT mints, and governance. One API call. One line of Solidity.</p>
+    </section>
+
+    <!-- Search -->
+    <section class="search-section">
+      <div class="search-box">
+        <input type="text" id="addressInput" placeholder="Enter wallet address (0x...)" spellcheck="false" autocomplete="off">
+        <button class="btn btn-primary" id="scoreBtn" onclick="scoreWallet()">
+          <span id="scoreBtnText">Scan Wallet</span>
+        </button>
+      </div>
+      <div class="quick-actions">
+        <button class="quick-btn" onclick="fillAddress('0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045')">vitalik.eth</button>
+        <button class="quick-btn" onclick="fillAddress('0x00000000219ab540356cBB839Cbe05303d7705Fa')">Beacon Deposit</button>
+        <button class="quick-btn" onclick="fillAddress('0x1234567890abcdef1234567890abcdef12345678')">Test Bot</button>
+        <button class="quick-btn" onclick="fillAddress('0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B')">Random Whale</button>
+      </div>
+    </section>
+
+    <!-- Stats -->
+    <section class="stats-bar" id="statsBar">
+      <div class="stat-card">
+        <div class="stat-value" id="statTotal">0</div>
+        <div class="stat-label">Wallets Scanned</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statHuman">0</div>
+        <div class="stat-label">Verified Human</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statSuspicious">0</div>
+        <div class="stat-label">Suspicious</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statBot">0</div>
+        <div class="stat-label">Bots Detected</div>
+      </div>
+    </section>
+
+    <!-- Single result -->
+    <section class="result-section" id="resultSection">
+      <div class="result-card">
+        <div class="result-header">
+          <div class="result-address" id="resultAddress">-</div>
+          <div class="result-label" id="resultLabel">-</div>
+        </div>
+        <div class="result-body">
+          <div class="score-gauge-container">
+            <div class="score-gauge">
+              <svg viewBox="0 0 180 180">
+                <circle class="gauge-bg" cx="90" cy="90" r="80" />
+                <circle class="gauge-fill" id="gaugeFill" cx="90" cy="90" r="80" />
+              </svg>
+              <div class="score-number">
+                <div class="value" id="scoreValue">0</div>
+                <div class="out-of">/ 100</div>
+              </div>
+            </div>
+            <div class="confidence-bar">
+              <div class="label">Confidence</div>
+              <div class="confidence-track">
+                <div class="confidence-fill" id="confidenceFill" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="breakdown" id="breakdown"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Batch -->
+    <section class="batch-section">
+      <div class="section-title"><span>&#x26A1;</span> Batch Analysis</div>
+      <textarea id="batchInput" placeholder="Paste wallet addresses, one per line (max 100)..."></textarea>
+      <div class="batch-controls">
+        <button class="btn btn-primary" onclick="batchScore()">
+          <span id="batchBtnText">Scan All</span>
+        </button>
+        <button class="btn btn-secondary" onclick="loadSampleBatch()">Load Sample</button>
+      </div>
+      <div class="batch-results" id="batchResults">
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th>Address</th>
+              <th>Score</th>
+              <th>Label</th>
+              <th>Age</th>
+              <th>Activity</th>
+              <th>Diversity</th>
+              <th>Funding</th>
+              <th>Cross-Chain</th>
+            </tr>
+          </thead>
+          <tbody id="batchTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Integration -->
+    <section class="integration-section">
+      <div class="section-title"><span>&#x1F4BB;</span> Integration</div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('solidity')">Solidity</button>
+        <button class="tab" onclick="switchTab('api')">REST API</button>
+        <button class="tab" onclick="switchTab('curl')">cURL</button>
+      </div>
+
+      <div class="tab-content active" id="tab-solidity">
+        <div class="code-block">
+          <button class="copy-btn" onclick="copyCode('solidity')">Copy</button>
+<pre id="code-solidity"><span class="comment">// Add to your airdrop claim function</span>
+<span class="keyword">import</span> <span class="string">"./SybilOracle.sol"</span>;
+
+<span class="keyword">contract</span> <span class="type">MyAirdrop</span> {
+    <span class="type">SybilOracle</span> <span class="keyword">public</span> oracle;
+
+    <span class="keyword">function</span> <span class="func">claim</span>() <span class="keyword">external</span> {
+        <span class="comment">// One line to block bots</span>
+        <span class="keyword">require</span>(oracle.<span class="func">isHuman</span>(msg.sender),
+            <span class="string">"SybilShield: bot detected"</span>);
+
+        <span class="comment">// ... your claim logic</span>
+    }
+}</pre>
+        </div>
+      </div>
+
+      <div class="tab-content" id="tab-api">
+        <div class="code-block">
+          <button class="copy-btn" onclick="copyCode('api')">Copy</button>
+<pre id="code-api"><span class="comment">// Node.js / TypeScript</span>
+<span class="keyword">const</span> response = <span class="keyword">await</span> <span class="func">fetch</span>(
+  <span class="string">`https://api.sybilshield.xyz/api/score/${walletAddress}`</span>
+);
+<span class="keyword">const</span> { score, label, breakdown } = <span class="keyword">await</span> response.<span class="func">json</span>();
+
+<span class="keyword">if</span> (label === <span class="string">"likely_bot"</span>) {
+  <span class="func">console.log</span>(<span class="string">"Bot detected! Score:"</span>, score);
+  <span class="comment">// Reject or flag this wallet</span>
+}</pre>
+        </div>
+      </div>
+
+      <div class="tab-content" id="tab-curl">
+        <div class="code-block">
+          <button class="copy-btn" onclick="copyCode('curl')">Copy</button>
+<pre id="code-curl"><span class="comment"># Score a single wallet</span>
+curl <span class="string">http://localhost:3000/api/score/0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045</span>
+
+<span class="comment"># Batch score</span>
+curl -X POST <span class="string">http://localhost:3000/api/score/batch</span> \
+  -H <span class="string">"Content-Type: application/json"</span> \
+  -d <span class="string">'{"addresses": ["0xd8dA...", "0xAb58..."]}'</span></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>Sybil Shield &mdash; Open source Web3 antibot infrastructure</p>
+      <p style="margin-top: 6px;"><a href="https://github.com/abrarnafiu/sybil-shield" target="_blank">GitHub</a></p>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const signals = [
+      { key: 'walletAge',           name: 'Wallet Age',           icon: '&#x23F3;',  color: '#06b6d4', bg: 'rgba(6,182,212,0.1)' },
+      { key: 'activityPattern',     name: 'Activity Pattern',     icon: '&#x1F4C8;', color: '#8b5cf6', bg: 'rgba(139,92,246,0.1)' },
+      { key: 'transactionDiversity',name: 'Tx Diversity',         icon: '&#x1F500;', color: '#ec4899', bg: 'rgba(236,72,153,0.1)' },
+      { key: 'fundingSource',       name: 'Funding Source',       icon: '&#x1F4B0;', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' },
+      { key: 'crossChainPresence',  name: 'Cross-Chain',          icon: '&#x1F310;', color: '#10b981', bg: 'rgba(16,185,129,0.1)' },
+    ];
+
+    function fillAddress(addr) {
+      document.getElementById('addressInput').value = addr;
+      scoreWallet();
+    }
+
+    async function scoreWallet() {
+      const input = document.getElementById('addressInput').value.trim();
+      if (!input) return showToast('Enter a wallet address', true);
+
+      const btn = document.getElementById('scoreBtn');
+      const btnText = document.getElementById('scoreBtnText');
+      btn.disabled = true;
+      btnText.innerHTML = '<span class="spinner"></span>';
+
+      try {
+        const res = await fetch(`/api/score/${input}`);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        renderResult(data);
+        refreshStats();
+      } catch (e) {
+        showToast(e.message, true);
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'Scan Wallet';
+      }
+    }
+
+    function renderResult(data) {
+      const section = document.getElementById('resultSection');
+      section.classList.add('active');
+
+      document.getElementById('resultAddress').textContent = data.address;
+
+      const labelEl = document.getElementById('resultLabel');
+      labelEl.textContent = data.label.replace('_', ' ');
+      labelEl.className = `result-label label-${data.label}`;
+
+      // Animate score gauge
+      const scoreColor = data.score >= 60 ? '#10b981' : data.score >= 30 ? '#f59e0b' : '#ef4444';
+      const gauge = document.getElementById('gaugeFill');
+      const circumference = 2 * Math.PI * 80;
+      gauge.style.stroke = scoreColor;
+      gauge.style.strokeDasharray = circumference;
+
+      // Trigger animation
+      requestAnimationFrame(() => {
+        gauge.style.strokeDashoffset = circumference - (data.score / 100) * circumference;
+      });
+
+      const scoreVal = document.getElementById('scoreValue');
+      scoreVal.style.color = scoreColor;
+      animateNumber(scoreVal, 0, data.score, 1200);
+
+      document.getElementById('confidenceFill').style.width = `${data.confidence * 100}%`;
+
+      // Breakdown
+      const breakdown = document.getElementById('breakdown');
+      breakdown.innerHTML = '<h3>Signal Breakdown</h3>';
+      for (const s of signals) {
+        const val = data.breakdown[s.key];
+        const pct = (val / 20) * 100;
+        const barColor = pct >= 60 ? '#10b981' : pct >= 30 ? '#f59e0b' : '#ef4444';
+        breakdown.innerHTML += `
+          <div class="signal-row">
+            <div class="signal-icon" style="background: ${s.bg}; color: ${s.color}">${s.icon}</div>
+            <div class="signal-info">
+              <div class="signal-name">${s.name}</div>
+              <div class="signal-bar-track">
+                <div class="signal-bar-fill" style="width: ${pct}%; background: ${barColor};"></div>
+              </div>
+            </div>
+            <div class="signal-score" style="color: ${barColor}">${val}/20</div>
+          </div>`;
+      }
+
+      section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function animateNumber(el, from, to, duration) {
+      const start = performance.now();
+      function update(now) {
+        const elapsed = now - start;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        el.textContent = Math.round(from + (to - from) * eased);
+        if (progress < 1) requestAnimationFrame(update);
+      }
+      requestAnimationFrame(update);
+    }
+
+    async function batchScore() {
+      const text = document.getElementById('batchInput').value.trim();
+      if (!text) return showToast('Paste wallet addresses', true);
+
+      const addresses = text.split('\n').map(a => a.trim()).filter(Boolean);
+      if (addresses.length === 0) return showToast('No valid addresses', true);
+      if (addresses.length > 100) return showToast('Max 100 addresses', true);
+
+      const btn = document.querySelector('.batch-controls .btn-primary');
+      const btnText = document.getElementById('batchBtnText');
+      btn.disabled = true;
+      btnText.innerHTML = `<span class="spinner"></span> Scanning ${addresses.length}...`;
+
+      try {
+        const res = await fetch('/api/score/batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ addresses }),
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        renderBatchResults(data.results);
+        refreshStats();
+      } catch (e) {
+        showToast(e.message, true);
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'Scan All';
+      }
+    }
+
+    function renderBatchResults(results) {
+      const section = document.getElementById('batchResults');
+      section.classList.add('active');
+      const tbody = document.getElementById('batchTableBody');
+      tbody.innerHTML = '';
+
+      const sorted = [...results].sort((a, b) => a.score - b.score);
+
+      for (const r of sorted) {
+        const scoreColor = r.score >= 60 ? '#10b981' : r.score >= 30 ? '#f59e0b' : '#ef4444';
+        const labelClass = `label-${r.label}`;
+        const shortAddr = r.address.slice(0, 6) + '...' + r.address.slice(-4);
+
+        tbody.innerHTML += `
+          <tr onclick="fillAddress('${r.address}')" style="cursor:pointer">
+            <td class="td-address" title="${r.address}">${shortAddr}</td>
+            <td style="color:${scoreColor};font-weight:700">
+              ${r.score}
+              <div class="mini-bar"><div class="mini-bar-fill" style="width:${r.score}%;background:${scoreColor}"></div></div>
+            </td>
+            <td><span class="result-label ${labelClass}" style="font-size:10px;padding:3px 10px">${r.label.replace('_', ' ')}</span></td>
+            <td>${r.breakdown.walletAge}/20</td>
+            <td>${r.breakdown.activityPattern}/20</td>
+            <td>${r.breakdown.transactionDiversity}/20</td>
+            <td>${r.breakdown.fundingSource}/20</td>
+            <td>${r.breakdown.crossChainPresence}/20</td>
+          </tr>`;
+      }
+    }
+
+    function loadSampleBatch() {
+      document.getElementById('batchInput').value = [
+        '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045',
+        '0x00000000219ab540356cBB839Cbe05303d7705Fa',
+        '0x1234567890abcdef1234567890abcdef12345678',
+        '0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B',
+        '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+        '0xBE0eB53F46cd790Cd13851d5EFf43D12404d33E8',
+        '0xDA9dfA130Df4dE4673b89022EE50ff26f6EA73Cf',
+        '0x0000000000000000000000000000000000000001',
+        '0x2222222222222222222222222222222222222222',
+        '0xfedcba9876543210fedcba9876543210fedcba98',
+      ].join('\n');
+    }
+
+    async function refreshStats() {
+      try {
+        const res = await fetch('/api/stats');
+        const s = await res.json();
+        animateNumber(document.getElementById('statTotal'), 0, s.total, 600);
+        animateNumber(document.getElementById('statHuman'), 0, s.human, 600);
+        animateNumber(document.getElementById('statSuspicious'), 0, s.suspicious, 600);
+        animateNumber(document.getElementById('statBot'), 0, s.likely_bot, 600);
+      } catch {}
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelector(`.tab-content#tab-${name}`).classList.add('active');
+      event.target.classList.add('active');
+    }
+
+    function copyCode(id) {
+      const el = document.getElementById(`code-${id}`);
+      navigator.clipboard.writeText(el.textContent);
+      showToast('Copied to clipboard');
+    }
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.className = `toast show${isError ? ' error' : ''}`;
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    // Enter key to search
+    document.getElementById('addressInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') scoreWallet();
+    });
+
+    // Load initial stats
+    refreshStats();
+  </script>
+</body>
+</html>

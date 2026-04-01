@@ -44,8 +44,7 @@ Each signal contributes 0-20 points to the total score:
 ### Prerequisites
 
 - Node.js 18+
-- PostgreSQL
-- Redis
+- PostgreSQL and Redis are **optional** — the app runs with in-memory storage in dev mode
 
 ### Setup
 
@@ -57,27 +56,34 @@ cd sybil-shield
 # Install dependencies
 npm install
 
-# Configure environment
+# Start immediately (no config needed — uses mock data in dev mode)
+npm run dev
+
+# Open http://localhost:3000 for the dashboard
+```
+
+For production with real on-chain data:
+
+```bash
 cp .env.example .env
-# Edit .env with your RPC URL, database connection, etc.
-
-# Run database migrations
-npm run db:migrate
-
-# Start the development server
+# Edit .env with your RPC URL, Etherscan API key, database, etc.
+npm run db:migrate   # Create PostgreSQL tables
 npm run dev
 ```
 
 ### Environment Variables
 
+All variables are optional in dev mode. The app gracefully falls back to mock data and in-memory storage.
+
 ```
 ETH_RPC_URL=        # Ethereum RPC endpoint (Alchemy, QuickNode, etc.)
 ARB_RPC_URL=        # Arbitrum RPC (optional)
 BASE_RPC_URL=       # Base RPC (optional)
-DATABASE_URL=       # PostgreSQL connection string
-REDIS_URL=          # Redis connection string (defaults to localhost:6379)
+ETHERSCAN_API_KEY=  # Etherscan API key (enables rich wallet history)
+DATABASE_URL=       # PostgreSQL connection string (falls back to in-memory)
+REDIS_URL=          # Redis connection string (falls back to in-memory)
 PORT=               # API port (defaults to 3000)
-API_KEY_SECRET=     # Secret for API key hashing (min 8 chars)
+API_KEY_SECRET=     # Secret for API key hashing
 ORACLE_ADDRESS=     # Deployed SybilOracle contract address (optional)
 ORACLE_PRIVATE_KEY= # Private key for oracle updater (optional)
 ```
@@ -205,6 +211,8 @@ See [`contracts/src/ExampleAirdrop.sol`](contracts/src/ExampleAirdrop.sol) for a
 
 ```
 sybil-shield/
+├── public/
+│   └── index.html             # Frontend dashboard (dark crypto theme)
 ├── src/
 │   ├── server.ts              # Fastify server entry point
 │   ├── config/
@@ -212,16 +220,19 @@ sybil-shield/
 │   │   └── chains.ts          # EVM chain/provider configuration
 │   ├── scoring/
 │   │   ├── types.ts           # WalletProfile, ScoreBreakdown, WalletScore
-│   │   ├── fetch-profile.ts   # On-chain data fetching across chains
+│   │   ├── fetch-profile.ts   # Multi-source data fetching (Etherscan/RPC/mock)
+│   │   ├── etherscan.ts       # Etherscan API integration
 │   │   ├── score.ts           # Heuristic scoring engine (v1)
 │   │   └── index.ts           # Public exports
 │   ├── api/
 │   │   └── routes.ts          # REST API route handlers
 │   ├── db/
 │   │   ├── schema.sql         # PostgreSQL table definitions
+│   │   ├── store.ts           # Unified store (auto-selects backend)
+│   │   ├── memory-store.ts    # In-memory fallback for dev mode
 │   │   ├── client.ts          # Postgres connection
 │   │   ├── migrate.ts         # Migration runner
-│   │   ├── wallet-store.ts    # Score persistence and lookup
+│   │   ├── wallet-store.ts    # PostgreSQL score persistence
 │   │   └── cache.ts           # Redis caching layer
 │   └── blockchain/
 │       └── oracle-updater.ts  # Syncs scores from DB to on-chain oracle
